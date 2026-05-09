@@ -1,5 +1,7 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+from tqdm import tqdm
 
 def get_checkpoint_path():
     """Return the path to save the best performing model checkpoint.
@@ -17,7 +19,7 @@ class LinearRegression(nn.Module):
 
     def forward(self, x):
         # TODO: Implement
-        raise NotImplementedError
+        return self.linear(x)
 
 def create_loss_and_optimizer(model):
     """Create and return a loss function and optimizer.
@@ -33,7 +35,9 @@ def create_loss_and_optimizer(model):
             The optimizer for the model
     """
     # TODO: Implement
-    raise NotImplementedError
+    loss_fn = F.mse_loss
+    optimizer = torch.optim.Adam(model.parameters(), lr=2e-2)
+    return loss_fn, optimizer
 
 def train(x, y, model, loss_fn, optimizer, checkpoint_path, num_epochs=1000):
     """Train a model.
@@ -58,7 +62,16 @@ def train(x, y, model, loss_fn, optimizer, checkpoint_path, num_epochs=1000):
         - Save the best performing model checkpoint to `checkpoint_path`
     """
     # TODO: Implement
-    raise NotImplementedError
+    epochs = tqdm(range(num_epochs))
+    for epoch in epochs:
+        y_pred = model(x)
+        loss = loss_fn(y_pred, y)
+
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        epochs.set_description(f'Training Loss: {loss.item():.4f}')
+    torch.save(model, checkpoint_path)
 
 def load_model_checkpoint(checkpoint_path):
     """Load a model checkpoint from disk.
@@ -72,5 +85,5 @@ def load_model_checkpoint(checkpoint_path):
             The model loaded from the checkpoint
     """
     # TODO: Implement
-    raise NotImplementedError
+    return torch.load(checkpoint_path, weights_only=False)
     
