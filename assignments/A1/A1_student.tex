@@ -104,7 +104,63 @@ Notes:
     \item Action $a_1$ at states 3, 4, and 5 must be taken infinitely if those states are ever reached.
 \end{itemize}
 
+\vspace{1em}
+\noindent\textbf{Solution:}
 
+We solve the optimal value function $V^*(s)$ for each state under infinite-horizon discounted cost minimization with discount factor $\gamma = 0.9$.
+The Bellman optimality equation for minimizing cost is:
+\[
+V^*(s) = \min_{a}\,\big(c(s,a) + \gamma V^*(s')\big)
+\]
+
+\subsection*{General formula for self-loop states}
+For any state with permanent self-loop cost $c$:
+\begin{align*}
+V &= c + \gamma V \\
+V &= \frac{c}{1-\gamma}
+\end{align*}
+
+\subsection*{Bellman Equations for each state}
+\begin{align*}
+V^*(4) &= 0 + \gamma V^*(4) \\
+V^*(5) &= 1.5 + \gamma V^*(5) \\
+V^*(3) &= 1 + \gamma V^*(3) \\
+V^*(2) &= \min\Big\{18+\gamma V^*(4),\ 0+\gamma V^*(5)\Big\} \\
+V^*(1) &= \min\Big\{0+\gamma V^*(2),\ 2+\gamma V^*(3)\Big\}
+\end{align*}
+
+\subsection*{Solve each state}
+\begin{enumerate}
+\item State 4:
+\[
+V^*(4) = \frac{0}{1-0.9} = 0
+\]
+
+\item State 3:
+\[
+V^*(3) = \frac{1}{1-0.9} = 10
+\]
+
+\item State 5:
+\[
+V^*(5) = \frac{1.5}{1-0.9} = 15
+\]
+
+\item State 2:
+\[
+V^*(2) = \min\Big\{18+0.9 \times 0,\ 0+0.9 \times 15\Big\} = \min\Big\{18,\ 13.5\Big\} = 13.5
+\]
+
+\item State 1:
+\[
+V^*(2) = \min\Big\{0+0.9 \times 13.5,\ 2+0.9 \times 10\Big\} = \min\Big\{12.15,\ 11\Big\} = 11
+\]
+\end{enumerate}
+
+\subsection*{Optimal Policy $\pi^*$}
+\[
+\pi^*(1)=a_2,\quad \pi^*(2)=a_2,\quad \pi^*(3)=a_1,\quad \pi^*(4)=a_1,\quad \pi^*(5)=a_1
+\]
 
 \newpage
 
@@ -161,6 +217,106 @@ node distance = 2.5 cm]
 
 \noindent Cliff-Easy: The safe states $s_i$ can either transition to $s_{i+1}$ with $c = 0$ or $s_x$ with $c = 1$, but there exists a recovery action from $s_x$ to return to $s_0$ with $c = 1$. Bounds should be in terms of $\epsilon, \gamma$.
 
+\vspace{0.5em}
+\noindent{\bf Solution (a):}
+
+\subsection*{Behavior Cloning ($\pi_\text{BC}$)}
+Recursive Bellman equations:
+\begin{align*}
+J_\text{cliff}(\pi_\text{BC}) &= \epsilon\big(1+\gamma J_\text{ditch}(\pi_\text{BC})\big) 
++ (1-\epsilon)\big(0+\gamma J_\text{cliff}(\pi_\text{BC})\big) \\
+J_\text{ditch}(\pi_\text{BC}) &= 1 + \gamma J_\text{ditch}(\pi_\text{BC})
+\end{align*}
+
+First solve $J_\text{ditch}(\pi_\text{BC})$:
+\begin{align*}
+J_\text{ditch}(\pi_\text{BC}) &= 1 + \gamma J_\text{ditch}(\pi_\text{BC}) \\
+J_\text{ditch}(\pi_\text{BC}) &= \frac{1}{1-\gamma}
+\end{align*}
+
+Then substitute into the equation for $J_\text{cliff}(\pi_\text{BC})$ and simplify:
+\begin{align*}
+J_\text{cliff}(\pi_\text{BC}) 
+&= \epsilon\big(1+\gamma J_\text{ditch}(\pi_\text{BC})\big) 
++ \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{BC}) \\
+J_\text{cliff}(\pi_\text{BC}) 
+&= \epsilon\big(1+ \frac{\gamma}{1-\gamma}\big) 
++ \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{BC}) \\
+\big(1 - \gamma(1-\epsilon)\big) J_\text{cliff}(\pi_\text{BC})
+&= \frac{\epsilon}{1-\gamma} \\
+\big(1-\gamma + \gamma\epsilon\big) J_\text{cliff}(\pi_\text{BC})
+&= \frac{\epsilon}{1-\gamma}
+\end{align*}
+
+Solve for $J_\text{cliff}(\pi_\text{BC})$:
+\[
+J_\text{cliff}(\pi_\text{BC})
+= \frac{\epsilon}{(1-\gamma)\big(1-\gamma + \gamma\epsilon\big)}
+\]
+
+Using the approximation $\epsilon \ll 1$, we neglect the small term $\gamma\epsilon$ in the denominator:
+\[
+J(\pi_\text{BC}) = O\left(\frac{\epsilon}{(1-\gamma)^2}\right)
+\]
+
+\subsection*{DAgger ($\pi_\text{DAgger}$)}
+Recursive Bellman equations:
+\begin{align*}
+J_\text{cliff}(\pi_\text{DAgger}) &= \epsilon\big(1+\gamma J_\text{ditch}(\pi_\text{DAgger})\big) 
++ (1-\epsilon)\big(0+\gamma J_\text{cliff}(\pi_\text{DAgger})\big) \\
+J_\text{ditch}(\pi_\text{DAgger}) &=
+(1-\epsilon)\big[1 + \gamma J_\text{cliff}(\pi_\text{DAgger}) \big]
++ \epsilon\big[1 + \gamma J_\text{ditch}(\pi_\text{DAgger}) \big]
+\end{align*}
+
+Simplify:
+\begin{align*}
+J_\text{ditch}(\pi_\text{DAgger}) &=
+(1-\epsilon) + \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger})
++ \epsilon + \gamma \epsilon J_\text{ditch}(\pi_\text{DAgger}) \\
+(1 - \gamma \epsilon) J_\text{ditch}(\pi_\text{DAgger}) &=
+1 + \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+J_\text{ditch}(\pi_\text{DAgger}) &=
+\frac{1 + \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger})}{1 - \gamma \epsilon}
+\end{align*}
+
+Then substitute into the equation for $J_\text{cliff}(\pi_\text{DAgger})$ and simplify:
+\begin{align*}
+J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon\big(1+\gamma J_\text{ditch}(\pi_\text{DAgger})\big) 
++ \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon + \gamma \epsilon J_\text{ditch}(\pi_\text{DAgger}) 
++ \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon + \gamma \epsilon \frac{1 + \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger})}{1 - \gamma \epsilon} 
++ \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon + \frac{\gamma \epsilon}{1 - \gamma \epsilon} + \frac{\gamma^2\epsilon(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger})}{1 - \gamma \epsilon} 
++ \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+(1 - \gamma \epsilon)J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon(1 - \gamma \epsilon) + \gamma \epsilon 
++ \gamma^2\epsilon(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) 
++ \gamma(1-\epsilon)(1 - \gamma \epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+(1 - \gamma \epsilon)J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon(1 + \gamma - \gamma \epsilon)
++ \big(\gamma^2\epsilon - \gamma^2\epsilon^2 + \gamma(1 - \epsilon - \gamma\epsilon + \gamma\epsilon^2) \big) J_\text{cliff}(\pi_\text{DAgger}) \\
+(1 - \gamma \epsilon)J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon(1 + \gamma - \gamma \epsilon)
++ (\gamma^2\epsilon - \gamma^2\epsilon^2 + \gamma - \gamma\epsilon - \gamma^2\epsilon + \gamma^2\epsilon^2 ) J_\text{cliff}(\pi_\text{DAgger}) \\
+(1 - \gamma \epsilon)J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon(1 + \gamma - \gamma \epsilon)
++ (\gamma - \gamma\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+(1 - \gamma)J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon(1 + \gamma - \gamma \epsilon) \\
+J_\text{cliff}(\pi_\text{DAgger})
+&= \frac{\epsilon(1 + \gamma - \gamma \epsilon)}{1-\gamma}
+\end{align*}
+
+Big-O bound:
+\[
+J(\pi_\text{DAgger}) = O\big(\frac{\epsilon}{1-\gamma})
+\]
 
 \vskip 0.1in
 \noindent{\bf (b) Cliff-Medium}
@@ -192,6 +348,79 @@ node distance = 2.5 cm]
 
 \noindent Cliff-Medium: The safe states $s_i$ can either transition to $s_{i+1}$ with $c = 0$ or $s_x$ with $c = 1$, but there exists a recovery action from $s_x$ to return to $s_0$ with $c = H$. Bounds should be in terms of $\epsilon, \gamma, H$.
 
+\vspace{0.5em}
+\noindent{\bf Solution (b):}
+
+\subsection*{Behavior Cloning ($\pi_\text{BC}$)}
+
+This is exactly the same as in Cliff-Easy, because the ditch dynamics for BC are unchanged (once in $s_x$, it stays there forever regardless of $H$, since BC never queries the expert and has no recovery). Thus:
+\[
+J(\pi_\text{BC}) = O\left(\frac{\epsilon}{(1-\gamma)^2}\right)
+\]
+
+\subsection*{DAgger ($\pi_\text{DAgger}$)}
+Recursive Bellman equations:
+\begin{align*}
+J_\text{cliff}(\pi_\text{DAgger}) &= \epsilon\big(1+\gamma J_\text{ditch}(\pi_\text{DAgger})\big) 
++ (1-\epsilon)\big(0+\gamma J_\text{cliff}(\pi_\text{DAgger})\big) \\
+J_\text{ditch}(\pi_\text{DAgger}) &=
+(1-\epsilon)\big[H + \gamma J_\text{cliff}(\pi_\text{DAgger}) \big]
++ \epsilon\big[1 + \gamma J_\text{ditch}(\pi_\text{DAgger}) \big]
+\end{align*}
+
+The key difference: when DAgger successfully recovers from $s_x$ (probability $1-\epsilon$), it incurs cost $H$ (instead of $1$ in Cliff-Easy) before returning to $s_0$.
+
+Simplify the ditch equation:
+\begin{align*}
+J_\text{ditch}(\pi_\text{DAgger}) &=
+(1-\epsilon)H + \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger})
++ \epsilon + \gamma \epsilon J_\text{ditch}(\pi_\text{DAgger}) \\
+(1 - \gamma \epsilon) J_\text{ditch}(\pi_\text{DAgger}) &=
+(1-\epsilon)H + \epsilon + \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+J_\text{ditch}(\pi_\text{DAgger}) &=
+\frac{(1-\epsilon)H + \epsilon + \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger})}{1 - \gamma \epsilon}
+\end{align*}
+
+Substitute into $J_\text{cliff}$ equation:
+\begin{align*}
+J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon + \gamma \epsilon J_\text{ditch}(\pi_\text{DAgger}) 
++ \gamma(1-\epsilon) J_\text{cliff}(\pi_\text{DAgger}) \\
+J_\text{cliff}(\pi_\text{DAgger}) 
+&= \epsilon + \gamma \epsilon \cdot \frac{(1-\epsilon)H + \epsilon + \gamma(1-\epsilon) J_\text{cliff}}{1 - \gamma \epsilon} 
++ \gamma(1-\epsilon) J_\text{cliff} \\
+(1 - \gamma \epsilon)J_\text{cliff} 
+&= \epsilon(1 - \gamma \epsilon) + \gamma \epsilon\big[(1-\epsilon)H + \epsilon\big] 
++ \gamma^2\epsilon(1-\epsilon) J_\text{cliff} 
++ \gamma(1-\epsilon)(1 - \gamma \epsilon) J_\text{cliff}
+\end{align*}
+
+Collect constant terms:
+\begin{align*}
+\text{Constant} &= \epsilon(1 - \gamma \epsilon) + \gamma \epsilon(1-\epsilon)H + \gamma \epsilon^2 \\
+&= \epsilon(1 - \gamma \epsilon + \gamma \epsilon) + \gamma \epsilon(1-\epsilon)H \\
+&= \epsilon + \gamma \epsilon(1-\epsilon)H
+\end{align*}
+
+Collect $J_\text{cliff}$ coefficients on RHS: $\gamma^2\epsilon(1-\epsilon) + \gamma(1-\epsilon)(1 - \gamma \epsilon)$.
+
+Move to LHS:
+\begin{align*}
+(1 - \gamma \epsilon)J_\text{cliff} - \gamma^2\epsilon(1-\epsilon)J_\text{cliff} - \gamma(1-\epsilon)(1 - \gamma \epsilon)J_\text{cliff} &= \epsilon + \gamma \epsilon(1-\epsilon)H \\
+J_\text{cliff}\Big[(1 - \gamma \epsilon) - \gamma^2\epsilon(1-\epsilon) - \gamma(1-\epsilon)(1 - \gamma \epsilon)\Big] &= \epsilon + \gamma \epsilon(1-\epsilon)H
+\end{align*}
+
+The bracket simplifies as before (same as in Cliff-Easy) to $1-\gamma$:
+\begin{align*}
+(1 - \gamma)J_\text{cliff} &= \epsilon\big[1 + \gamma(1-\epsilon)H\big] \\
+J_\text{cliff}(\pi_\text{DAgger}) &= \frac{\epsilon\big(1 + \gamma(1-\epsilon)H\big)}{1-\gamma}
+\end{align*}
+
+Now consider the Big-O bound. Since $H$ can be large (cost of recovery), we have:
+\[
+J(\pi_\text{DAgger}) = \frac{\epsilon + \epsilon\gamma(1-\epsilon)H}{1-\gamma} = O\!\left(\frac{\epsilon H}{1-\gamma}\right)
+\]
+
 
 \vskip 1.2in
 \noindent{\bf (c) Cliff-Hard}
@@ -222,6 +451,51 @@ node distance = 2.5 cm]
 
 
 Finally, comment on the following: How does the gap between DAgger and BC change as we vary the $H$ in cliff-medium from $1$ to $\frac{1}{1-\gamma}$? What is the explanation for this trend?
+
+\vspace{0.5em}
+\noindent{\bf Solution (c):}
+
+\subsection*{Behavior Cloning ($\pi_\text{BC}$)}
+The equations are identical to Cliff-Easy and Cliff-Medium:
+\begin{align*}
+J_\text{cliff}(\pi_\text{BC}) &= \frac{\epsilon}{(1-\gamma)(1-\gamma+\gamma\epsilon)} \\
+J(\pi_\text{BC}) &= O\!\left(\frac{\epsilon}{(1-\gamma)^2}\right)
+\end{align*}
+
+\subsection*{DAgger ($\pi_\text{DAgger}$)}
+Since there is no recovery action from $s_x$, even after querying the expert, the agent remains in $s_x$ forever. Thus:
+\[
+J_\text{ditch}(\pi_\text{DAgger}) = 1 + \gamma J_\text{ditch}(\pi_\text{DAgger}) = \frac{1}{1-\gamma}
+\]
+Substituting into the cliff equation:
+\begin{align*}
+J_\text{cliff}(\pi_\text{DAgger}) &= \epsilon\big(1+\gamma J_\text{ditch}\big) + \gamma(1-\epsilon) J_\text{cliff} \\
+J_\text{cliff} &= \epsilon\left(1+\frac{\gamma}{1-\gamma}\right) + \gamma(1-\epsilon) J_\text{cliff} \\
+(1-\gamma+\gamma\epsilon) J_\text{cliff} &= \frac{\epsilon}{1-\gamma} \\
+J_\text{cliff}(\pi_\text{DAgger}) &= \frac{\epsilon}{(1-\gamma)(1-\gamma+\gamma\epsilon)}
+\end{align*}
+Exactly the same as BC. Hence:
+\[
+J(\pi_\text{DAgger}) = O\!\left(\frac{\epsilon}{(1-\gamma)^2}\right)
+\]
+
+\subsection*{Comment on the Gap Between DAgger and BC in Cliff-Medium}
+From part (b), we have:
+\[
+J(\pi_\text{DAgger}) = \frac{\epsilon\big(1 + \gamma(1-\epsilon)H\big)}{1-\gamma}
+\]
+When $H=1$, $J(\pi_\text{DAgger}) = O(\epsilon/(1-\gamma))$, which is much smaller than $J(\pi_\text{BC}) = O(\epsilon/(1-\gamma)^2)$ when $1-\gamma$ is small.
+
+When $H = \frac{1}{1-\gamma}$, we get:
+\[
+J(\pi_\text{DAgger}) \approx \frac{\epsilon \cdot \gamma(1-\epsilon)\cdot \frac{1}{1-\gamma}}{1-\gamma} = O\!\left(\frac{\epsilon}{(1-\gamma)^2}\right)
+\]
+which matches the order of BC.
+
+Thus, as $H$ increases from $1$ to $\frac{1}{1-\gamma}$, the gap between DAgger and BC shrinks, disappearing when $H$ reaches $\frac{1}{1-\gamma}$. 
+
+\textbf{Explanation:}
+The term $H$ is the one-time cost of recovering from the ditch. For small $H$, DAgger can recover cheaply, so its total cost is dominated by the $\epsilon$ probability mistakes on the cliff, leading to a factor of $1/(1-\gamma)$ from the geometric series of cliff returns. For large $H$ (especially $H \approx 1/(1-\gamma)$), the cost of recovery itself becomes as large as the discounted infinite cost of staying in the ditch. This eliminates the advantage of returning to the cliff, making DAgger's performance asymptotically equivalent to BC.
 
 \newpage
 
@@ -292,7 +566,41 @@ node distance = 2.5 cm]
 \end{itemize}
 
 
+\vspace{1em}
+\noindent\textbf{Solution:}
 
+The DAgger policy strictly imitates the expert and follows the risky bridge path $s_{1a} \to s_{2a} \to \dots \to s_T$.
+At each bridge state $s_{ia}$, the learner has a mistake probability $\epsilon$, which leads to an irreversible ditch state $s_{ib}$.
+
+The total cost is:
+\begin{align*}
+J(\pi_{DAgger}) &= 0 \cdot (1-\epsilon)^T + \sum_{k=0}^{T-1} (1-\epsilon)^{k} \epsilon \cdot (T-k) \\
+J(\pi_{DAgger}) &= \epsilon \sum_{k=0}^{T-1} (1-\epsilon)^{k} (T-k) \\
+(1-\epsilon) J(\pi_{DAgger}) &= \epsilon \sum_{k=0}^{T-1} (1-\epsilon)^{k+1} (T-k) \\
+\big( 1 - (1-\epsilon) \big) J(\pi_{DAgger}) &=  \epsilon \sum_{k=0}^{T-1} (1-\epsilon)^{k} (T-k) - \epsilon \sum_{k=0}^{T-1} (1-\epsilon)^{k+1} (T-k) \\
+\epsilon J(\pi_{DAgger}) &= \epsilon \big[ T + \sum_{k=1}^{T-1} (1-\epsilon)^{k} (T-k) \big] - \epsilon \big[ \sum_{k=1}^{T-1} (1-\epsilon)^{k} (T-k+1) + (1-\epsilon)^T \big] \\
+J(\pi_{DAgger}) &= \big[ T + \sum_{k=1}^{T-1} (1-\epsilon)^{k} (T-k) \big] - \big[ \sum_{k=1}^{T-1} (1-\epsilon)^{k} (T-k+1) + (1-\epsilon)^T \big] \\
+J(\pi_{DAgger}) &= T - (1-\epsilon)^T - \sum_{k=1}^{T-1} (1-\epsilon)^{k} \\
+J(\pi_{DAgger}) &= T - (1-\epsilon)^T - \frac{ (1-\epsilon) \big(1 - (1-\epsilon)^{T-1} \big) }{1 - (1 - \epsilon)} \\
+J(\pi_{DAgger}) &= T - (1-\epsilon)^T - \frac{(1-\epsilon)\big(1 - (1-\epsilon)^{T-1}\big)}{\epsilon} \\
+J(\pi_{DAgger}) &= T - (1-\epsilon)^T - \frac{1-\epsilon}{\epsilon} + \frac{(1-\epsilon)^T}{\epsilon} \\
+J(\pi_{DAgger}) &= T - \frac{1-\epsilon}{\epsilon} + (1-\epsilon)^T\left( \frac{1}{\epsilon} - 1 \right) \\
+J(\pi_{DAgger}) &= T - \frac{1-\epsilon}{\epsilon} + \frac{1-\epsilon}{\epsilon}(1-\epsilon)^T
+\end{align*}
+
+For small $\epsilon \ll 1$, the exponentially decaying term $(1-\epsilon)^T$ is bounded, so the asymptotic upper bound is
+\[
+J(\pi_{\text{DAgger}}) = O\left(T\right)
+\]
+
+The best policy in the learner class is to take the safe detour, so its cost is
+\[
+J(\pi^*_L) = \beta T.
+\]
+
+The surprising point is that DAgger does not necessarily find the best policy in the learner’s policy class. Even though the bridge is optimal for the expert, it is brittle for the learner, and DAgger’s imitation objective can prefer this fragile route over the safer detour.
+
+A similar real-world example is autonomous driving: a fast narrow lane may be optimal for an expert driver, but a small mistake can be disastrous for a learned policy, while a slightly longer but safer route may have lower expected cost for the learner.
 
 
 
