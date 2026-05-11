@@ -51,7 +51,13 @@ def interact(env, learner, expert, observations, actions, validation_obs, valida
             obs = env.reset()
             for _ in range(horizon):
                 # TODO: Implement Hopper environment interaction and dataset aggregation here
-
+                learner_action = learner.get_action(obs)
+                expert_action = expert.get_expert_action(obs)
+                obs_tensor = torch.tensor(obs[None, :]).to(observations.device)
+                act_tensor = torch.tensor(expert_action[None, :]).to(actions.device)
+                observations = torch.cat([observations, obs_tensor], dim=0)
+                actions = torch.cat([actions, act_tensor], dim=0)
+                obs, reward, done, _ = env.step(learner_action)
                 if done:
                     break
         bc.train(learner, observations, actions, validation_obs, validation_actions, None, num_epochs)

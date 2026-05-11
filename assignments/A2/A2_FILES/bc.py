@@ -42,10 +42,21 @@ def train(learner, observations, actions, validation_obs, validation_acts, check
     for epoch in tqdm(range(num_epochs)):
         epoch_loss = 0
         # TODO: Iterate through dataloader and train
-
+        for batch in dataloader:
+            abs, act = batch
+            abs = abs.float()
+            pred = learner(abs)
+            loss = loss_fn(pred, act)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            epoch_loss += loss.item()
         # TODO: Calculate Validation Loss and Append to validation_losses (remember to use "with torch.no_grad():")
-
-
+        with torch.no_grad():
+            validation_obs = validation_obs.float()
+            pred = learner(validation_obs)
+            loss = loss_fn(pred, validation_acts)
+            validation_losses.append(loss)
         # Saving model state if current loss is less than best loss
         if epoch_loss < best_loss:
             best_loss = epoch_loss
