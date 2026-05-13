@@ -79,9 +79,66 @@ $$\nabla_{\theta}\int \pi_{\theta}(\tau)r(\tau) \ d\tau
 \noindent and explain why this step is valid.
 \newline
 
+\vspace{0.5em}
+\noindent{\bf Solution (a):}
+
+\begin{align*}
+\nabla_{\theta}\int \pi_{\theta}(\tau)r(\tau) d\tau &= \int \nabla_\theta \left[\pi_\theta(\tau) r(\tau)\right] d\tau \\
+&= \int \left(\nabla_\theta \pi_\theta(\tau)\right) r(\tau) d\tau \\
+&= \int \pi_\theta(\tau) \nabla_\theta \log\pi_\theta(\tau) r(\tau) d\tau
+\end{align*}
+We use the identity:
+\[
+\nabla_\theta \pi_\theta(\tau) = \pi_\theta(\tau)\,\nabla_\theta \log \pi_\theta(\tau).
+\]
+Proof of the identity:
+\begin{align*}
+\nabla_\theta \log \pi_\theta(\tau)
+&= \frac{1}{\pi_\theta(\tau)} \nabla_\theta \pi_\theta(\tau) \\
+\Rightarrow\quad
+\nabla_\theta \pi_\theta(\tau)
+&= \pi_\theta(\tau)\,\nabla_\theta \log \pi_\theta(\tau).
+\end{align*}
+
 \noindent{\bf (b)} 
 Starting from Equation \ref{eq:4}, use the causality assumption (that future actions do not affect past rewards) to derive the "reward-to-go" formulation given in Equation \ref{eq:5}. Show the intermediate steps in your derivation.
 \newline
+
+\vspace{0.5em}
+\noindent{\bf Solution (b):}
+\[
+\nabla_\theta J(\theta)
+= \mathbb{E}_{\tau\sim\pi_\theta(\tau)} \Big[\nabla_\theta \log \pi_\theta(\tau)\, r(\tau)\Big].
+\]
+First expand the trajectory log-probability:
+\[
+\pi_\theta(\tau) = \Pr(s_0)\prod_{t=0}^{T_\tau-1}\pi_\theta(a_t\mid s_t)\prod_{t=1}^{T_\tau-1}\Pr(s_t\mid s_{t-1},a_{t-1}).
+\]
+Taking logarithm:
+\[
+\log\pi_\theta(\tau)
+= \log\Pr(s_0) + \sum_{t=0}^{T_\tau-1}\log\pi_\theta(a_t\mid s_t)
++ \sum_{t=1}^{T_\tau-1}\log P(s_t\mid s_{t-1},a_{t-1}).
+\]
+Take gradient w.r.t.\ $\theta$: transition probabilities $\Pr(s_t\mid s_{t-1},a_{t-1})$ and initial state distribution $\Pr(s_0)$ are independent of $\theta$, so their gradients vanish:
+\[
+\nabla_\theta \log\pi_\theta(\tau)
+= \sum_{t=0}^{T_\tau-1} \nabla_\theta \log \pi_\theta(a_t\mid s_t).
+\]
+Substitute back into policy gradient:
+\begin{align*}
+\nabla_\theta J(\theta)
+&= \mathbb{E}_{\tau}\left[ \left(\sum_{t=0}^{T_\tau-1}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right)
+\left(\sum_{t'=0}^{T_\tau-1} r(s_{t'},a_{t'})\right) \right] \\
+&= \mathbb{E}_{\tau}\left[ \sum_{t=0}^{T_\tau-1}\left(\nabla_\theta\log\pi_\theta(a_t\mid s_t)
+\cdot \sum_{t'=0}^{T_\tau-1} r(s_{t'},a_{t'})\right) \right]
+\end{align*}
+Now apply the causality assumption: the action $a_t$ at time $t$ cannot affect the rewards $r(s_{t'},a_{t'})$ for $t'<t$.
+The terms with $t'<t$ have zero contribution to the expectation gradient, so we only keep $t'\ge t$:
+\[
+\nabla_\theta J(\theta) =  \mathbb{E}_{\tau\sim\pi_\theta(\tau)}\left[\sum_{t = 0}^{T_\tau-1}\left(\nabla_\theta \log \pi_\theta(a_t | s_t) \cdot \sum_{t' = t}^{T_\tau-1}r(s_{t'}, a_{t'})\right)\right],
+\]
+\vspace{2.5em}
 
 \noindent{\bf (c)} 
 Introduce a baseline $b(s_t)$ to reduce the variance of the policy gradient estimator, leading to the advantage function $A(s_t, a_t) = Q(s_t, a_t) - b(s_t)$. Show that subtracting a baseline does not introduce bias in the gradient estimation, i.e., prove that:
@@ -91,6 +148,73 @@ Introduce a baseline $b(s_t)$ to reduce the variance of the policy gradient esti
 \end{equation}
 
 \noindent Explain why the expectation of the baseline term vanishes.
+
+\vskip 2mm
+
+\noindent \textbf{Solution (c):}
+
+\noindent We start from the ``reward-to-go'' formulation of the policy gradient given in Equation \ref{eq:5}:
+
+\begin{equation}\label{eq:rtg}
+\nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta(\tau)} \left[ \sum_{t=0}^{T_\tau-1} \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot \left( \sum_{t'=t}^{T_\tau-1} r(s_{t'}, a_{t'}) \right) \right].
+\end{equation}
+In this expression, the term $\sum_{t'=t}^{T_\tau-1} r(s_{t'}, a_{t'})$ is a Monte Carlo estimate of the true state-action value function $Q(s_t, a_t)$. We now introduce a state-dependent baseline $b(s_t)$ and define the advantage function:
+
+\[
+A(s_t, a_t) = Q(s_t, a_t) - b(s_t).
+\]
+Substituting $A(s_t, a_t)$ into the policy gradient estimator yields:
+
+\[
+\nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta(\tau)} \left[ \sum_{t=0}^{T_\tau - 1} \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot Q(s_t, a_t) \right] - \mathbb{E}_{\tau \sim \pi_\theta(\tau)} \left[ \sum_{t=0}^{T_\tau - 1} \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot b(s_t) \right].
+\]
+The first term is precisely the original policy gradient (as $Q(s_t, a_t)$ is what the reward-to-go estimates). To show that subtracting the baseline does not introduce bias, we must prove that the second term equals zero:
+
+\begin{equation}\label{eq:baseline_term}
+\mathbb{E}_{\tau \sim \pi_\theta(\tau)} \left[ \sum_{t=0}^{T_\tau - 1} \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot b(s_t) \right] = 0.
+\end{equation}
+It suffices to show that the expectation vanishes for each individual time step $t$. That is, for any $t \in \{0, 1, \dots, T_\tau - 1\}$:
+
+\[
+\mathbb{E}_{\tau \sim \pi_\theta(\tau)} \left[ \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot b(s_t) \right] = 0.
+\]
+We decompose the expectation by conditioning on the trajectory up to time $t$. Let $\tau_{:t} = (s_0, a_0, s_1, a_1, \dots, s_t)$ denote the history of states and actions up to and including state $s_t$. By the law of total expectation:
+
+\begin{align}
+\mathbb{E}_{\tau} \left[ \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot b(s_t) \right] &= \mathbb{E}_{\tau_{:t}} \left[ \mathbb{E}_{a_t \sim \pi_\theta(\cdot | s_t)} \left[ \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot b(s_t) \;\Big|\; s_t \right] \right] \nonumber \\
+&= \mathbb{E}_{\tau_{:t}} \left[ b(s_t) \cdot \mathbb{E}_{a_t \sim \pi_\theta(\cdot | s_t)} \left[ \nabla_\theta \log \pi_\theta(a_t | s_t) \;\Big|\; s_t \right] \right]. \label{eq:conditioned}
+\end{align}
+The last equality holds because $b(s_t)$ depends only on $s_t$ and is therefore constant with respect to the inner expectation over $a_t$.
+\\
+Now, we evaluate the inner expectation. For a fixed state $s_t$, we compute:
+
+\begin{align}
+\mathbb{E}_{a_t \sim \pi_\theta(\cdot | s_t)} \left[ \nabla_\theta \log \pi_\theta(a_t | s_t) \mid s_t \right] &= \sum_{a_t} \pi_\theta(a_t | s_t) \, \nabla_\theta \log \pi_\theta(a_t | s_t) \nonumber \\
+&= \sum_{a_t} \pi_\theta(a_t | s_t) \, \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\pi_\theta(a_t | s_t)} \nonumber \\
+&= \sum_{a_t} \nabla_\theta \pi_\theta(a_t | s_t) \nonumber \\
+&= \nabla_\theta \left( \sum_{a_t} \pi_\theta(a_t | s_t) \right) \nonumber \\
+&= \nabla_\theta (1) = 0. \label{eq:score_zero}
+\end{align}
+This result relies on the fundamental property that $\pi_\theta(\cdot|s_t)$ is a probability distribution over actions, so its probabilities always sum to~1 for any choice of $\theta$. The gradient of a constant is identically zero.
+\\
+Substituting this result back into Equation~\eqref{eq:conditioned}, we obtain:
+
+\[
+\mathbb{E}_{\tau_{:t}} \left[ b(s_t) \cdot 0 \right] = 0.
+\]
+Since this holds for every time step $t$, the entire sum in Equation~\eqref{eq:baseline_term} vanishes. Therefore:
+
+\[
+\nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta(\tau)} \left[\sum_{t=0}^{T_\tau - 1} \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot A(s_t, a_t)\right]
+\]
+where $A(s_t, a_t) = Q(s_t, a_t) - b(s_t)$. This completes the proof.
+
+\vskip 2mm
+
+\noindent \textbf{Why the expectation of the baseline term vanishes:}
+
+\noindent The baseline $b(s_t)$ is a function of the state $s_t$ only, not the action $a_t$. In the policy gradient estimator, it is always multiplied by the score function $\nabla_\theta \log \pi_\theta(a_t|s_t)$. For any fixed state $s_t$, the expected value of the score function under the policy $\pi_\theta$ is identically zero, as shown in Equation~\eqref{eq:score_zero}. Intuitively, this makes sense: the policy gradient works by increasing the log-probability of actions that yield higher-than-average returns and decreasing the log-probability of those that yield lower-than-average returns. Since the baseline does not depend on the action, it shifts all action values by the same amount, leaving their relative ordering unchanged. Consequently, the baseline term contributes nothing to the gradient on average.
+
 \newpage
 
 
@@ -115,11 +239,190 @@ Use policy gradients to compute the gradient of the expected return of $\pi_\the
 \newline
 You may find this fact useful:
 $$\sum^{\infty}_{k=1}k\alpha^{k-1} = \frac{d}{d\alpha}\sum^{\infty}_{k=1}\alpha^{k} $$
+
+\vskip 2mm
+
+\noindent \textbf{Solution (d):}
+
+\noindent Suppose the trajectory stays in $s_1$ for $k$ steps and eventually moves to $s_2$. Then we get:
+
+\[
+\pi_{\theta}(\tau_k) = (\pi_{\theta}(a_1|s_1))^k \cdot \pi_{\theta}(a_2|s_1) = \theta^k(1-\theta), \quad k = 0,1,2,\dots
+\]
+\[
+P_\theta(\tau_k) = \pi_\theta(\tau_k) = \theta^k(1-\theta)
+\]
+\[
+r(\tau_k) = k \cdot 1 + 0 = k
+\]
+From Equation \ref{eq:4}, we get:
+
+\begin{align*}
+\nabla_\theta J(\theta) &= \mathbb{E}_{\tau \sim \pi_\theta(\tau)} [\nabla_\theta \log \pi_\theta(\tau) r(\tau)] \\
+&= \sum_{k=0}^\infty P_\theta(\tau_k) \cdot \nabla_\theta \log \pi_\theta(\tau_k) r(\tau_k) \\
+&= \sum_{k=0}^\infty \theta^k(1-\theta) \cdot \nabla_\theta \big(\log (\theta^k(1-\theta)) \big) \cdot k \\
+&= \sum_{k=0}^\infty k \theta^k(1-\theta) \cdot \nabla_\theta (k \log \theta + \log(1-\theta) ) \\
+&= \sum_{k=0}^\infty k \theta^k(1-\theta) \cdot \left( \frac{k}{\theta} - \frac{1}{1 - \theta} \right) \\
+&= \sum_{k=0}^\infty k \theta^k(1-\theta) \cdot \frac{k (1-\theta) - \theta}{\theta (1-\theta)} \\
+&= \sum_{k=0}^\infty k \theta^{k-1} (k - (k+1)\theta) \\
+&= \sum_{k=0}^\infty k^2 \theta^{k-1} - \sum_{k=0}^\infty k(k+1) \theta^{k} \\
+&= \sum_{k=1}^\infty k^2 \theta^{k-1} - \sum_{k=1}^\infty k(k+1) \theta^{k}
+\end{align*}
+For the first term:
+
+\begin{align*}
+\frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} &= \sum^{\infty}_{k=1} k\theta^{k-1} \\
+\theta \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} &= \sum^{\infty}_{k=1} k\theta^{k} \\
+\frac{d}{d\theta} \left[ \theta \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} \right] &= \frac{d}{d\theta} \left[ \sum^{\infty}_{k=1} k\theta^{k} \right] = \sum^{\infty}_{k=1} k^2\theta^{k-1}
+\end{align*}
+For the second term:
+
+\begin{align*}
+\frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} &= \sum^{\infty}_{k=1} k\theta^{k-1} \\
+\theta^2 \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} &= \sum^{\infty}_{k=1} k\theta^{k+1} \\
+\frac{d}{d\theta} \left[ \theta^2 \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} \right] &= \frac{d}{d\theta} \left[ \sum^{\infty}_{k=1} k\theta^{k+1} \right] = \sum^{\infty}_{k=1} k(k+1)\theta^{k}
+\end{align*}
+Substitute these results back into the policy gradient:
+
+\begin{align*}
+\nabla_\theta J(\theta) &= \frac{d}{d\theta} \left[ \theta \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} \right] - \frac{d}{d\theta} \left[ \theta^2 \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} \right] \\
+&= \frac{d}{d\theta} \left[ \theta \cdot \frac{d}{d\theta} \left( \frac{\theta}{1 - \theta} \right) \right] - \frac{d}{d\theta} \left[ \theta^2 \cdot \frac{d}{d\theta}\left( \frac{\theta}{1 - \theta} \right) \right] \\
+&= \frac{d}{d\theta} \left[ \theta \cdot \frac{1}{(1 - \theta)^2} \right] - \frac{d}{d\theta} \left[ \theta^2 \cdot\frac{1}{(1 - \theta)^2} \right] \\
+&= \frac{(1 - \theta)^2 + 2 \theta (1 - \theta)}{(1 - \theta)^4} - \frac{2 \theta (1 - \theta)^2 + 2 \theta^2 (1 - \theta)}{(1 - \theta)^4} \\
+&= \frac{(1 - \theta) + 2 \theta - 2 \theta (1 - \theta) - 2 \theta^2}{(1 - \theta)^3} \\
+&= \frac{(1 - \theta)}{(1 - \theta)^3} = \frac{1}{(1 - \theta)^2}
+\end{align*}
 \newline
 \noindent{\bf (e)} Compute the expected return of the policy $\pi_\theta$ directly (Eq. \ref{eq:1}). Compute the gradient of this expression and verify that it matches your result in {\bf (d)}.
+
+\vskip 2mm
+
+\noindent \textbf{Solution (e):}
+
+\noindent From Equation \ref{eq:1}, we get:
+
+\begin{align*}
+J(\theta) &= \mathbb{E}_{\tau \sim \pi_\theta(\tau)} [r(\tau)] \\
+&= \sum_{k=0}^\infty P_\theta(\tau_k) \cdot r(\tau_k) \\
+&= \sum_{k=0}^\infty \theta^k(1-\theta) \cdot k \\
+&= \sum_{k=0}^\infty k \theta^k - \sum_{k=0}^\infty k \theta^{k+1} \\
+&= \sum_{k=1}^\infty k \theta^k - \sum_{k=1}^\infty k \theta^{k+1} \\
+&= \theta \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} - \theta^2 \cdot \frac{d}{d\theta}\sum^{\infty}_{k=1}\theta^{k} \\
+&= \theta \cdot \frac{d}{d\theta} \left( \frac{\theta}{1 - \theta} \right) - \theta^2 \cdot \frac{d}{d\theta} \left( \frac{\theta}{1 - \theta} \right) \\
+&= \theta \cdot \frac{1}{(1 - \theta)^2} - \theta^2 \cdot \frac{1}{(1 - \theta)^2} \\
+&= \frac{\theta (1-\theta)}{(1 - \theta)^2} = \frac{\theta}{1 - \theta}
+\end{align*}
+Then
+
+\[
+\nabla_\theta J(\theta) = \frac{d}{d\theta} \left( \frac{\theta}{1 - \theta} \right) 
+= \frac{1}{(1 - \theta)^2}
+\]
+It matches the result in \textbf{(d)}.
 \newline
 
 \noindent{\bf (f)} Reward-to-go can be helpful and improve the statistical qualities of our policy gradient. Apply reward-to-go as an advantage estimator. Write the new policy gradient (Eq. \ref{eq:5}), and verify that it is unbiased.
+
+\vskip 2mm
+
+\noindent \textbf{Solution (f):}
+
+\noindent Recall that the reward-to-go formulation (Equation~\ref{eq:5}) is:
+\[
+\nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta(\tau)} \left[ \sum_{t=0}^{T_\tau - 1} \nabla_\theta \log \pi_\theta(a_t | s_t) \cdot \left( \sum_{t'=t}^{T_\tau - 1} r(s_{t'}, a_{t'}) \right) \right].
+\]
+As in parts \textbf{(d)} and \textbf{(e)}, consider a trajectory $\tau_k$ with exactly $k$ occurrences of $a_1$ followed by a single occurrence of $a_2$, where $k = 0, 1, 2, \dots$. The total length of the trajectory is $T_{\tau_k} = k+1$, and:
+\[
+P_\theta(\tau_k) = \theta^k (1-\theta), \qquad r(\tau_k) = k.
+\]
+
+\vskip 1mm
+
+\noindent \textbf{Step 1: Compute reward-to-go for each step.}
+
+\noindent In trajectory $\tau_k$:
+\begin{itemize}[nosep]
+    \item Steps $t = 0, 1, \dots, k-1$ (where $a_1$ is taken): the reward-to-go consists of the remaining $k-t$ rewards of $1$ from taking $a_1$, plus the final reward of $0$ from taking $a_2$. Thus:
+    \[
+    \sum_{t'=t}^{k} r(s_{t'}, a_{t'}) = (k - t) \cdot 1 + 0 = k - t.
+    \]
+    \item Step $t = k$ (where $a_2$ is taken): the reward-to-go is simply $0$ since the episode terminates.
+\end{itemize}
+
+\vskip 1mm
+
+\noindent \textbf{Step 2: Compute the score function.}
+
+\noindent As before:
+\[
+\nabla_\theta \log \pi_\theta(a_1|s_1) = \frac{1}{\theta}, \qquad
+\nabla_\theta \log \pi_\theta(a_2|s_1) = -\frac{1}{1-\theta}.
+\]
+
+\vskip 1mm
+
+\noindent \textbf{Step 3: Write the gradient sum for a single trajectory.}
+
+\noindent For trajectory $\tau_k$, the contribution to the gradient is:
+\begin{align*}
+\sum_{t=0}^{k} \nabla_\theta \log \pi_\theta(a_t|s_1) \cdot \left( \sum_{t'=t}^{k} r(s_{t'}, a_{t'}) \right)
+&= \sum_{t=0}^{k-1} \frac{1}{\theta} \cdot (k - t) \;+\; \left(-\frac{1}{1-\theta}\right) \cdot 0 \\
+&= \frac{1}{\theta} \sum_{t=0}^{k-1} (k - t) \\
+&= \frac{1}{\theta} \sum_{j=1}^{k} j \qquad (\text{letting } j = k - t) \\
+&= \frac{1}{\theta} \cdot \frac{k(k+1)}{2}.
+\end{align*}
+
+\vskip 1mm
+
+\noindent \textbf{Step 4: Take the expectation over trajectories.}
+
+\noindent The reward-to-go policy gradient is therefore:
+\begin{align}
+\nabla_\theta J(\theta) &= \sum_{k=0}^{\infty} P_\theta(\tau_k) \cdot \frac{1}{\theta} \cdot \frac{k(k+1)}{2} \nonumber \\
+&= \sum_{k=0}^{\infty} \theta^k (1-\theta) \cdot \frac{1}{\theta} \cdot \frac{k(k+1)}{2} \nonumber \\
+&= \frac{1-\theta}{2\theta} \sum_{k=0}^{\infty} k(k+1) \theta^k. \label{eq:f_rew_to_go}
+\end{align}
+To evaluate the sum $\sum_{k=0}^{\infty} k(k+1) \theta^k$, we use the same technique from parts \textbf{(d)} and \textbf{(e)}. Recall from part \textbf{(d)} the following two identities:
+\begin{align}
+\sum_{k=1}^\infty k^2 \theta^{k-1} &= \frac{d}{d\theta} \left[ \theta \cdot \frac{d}{d\theta}\sum_{k=1}^\infty \theta^k \right] \label{eq:identity1} \\
+\sum_{k=1}^\infty k(k+1) \theta^k &= \frac{d}{d\theta} \left[ \theta^2 \cdot \frac{d}{d\theta}\sum_{k=1}^\infty \theta^k \right]. \label{eq:identity2}
+\end{align}
+From Equation~\eqref{eq:identity2}, we have:
+\[
+\sum_{k=0}^{\infty} k(k+1) \theta^k = \sum_{k=1}^{\infty} k(k+1) \theta^k = \frac{d}{d\theta} \left[ \theta^2 \cdot \frac{d}{d\theta}\left( \frac{\theta}{1-\theta} \right) \right].
+\]
+Computing this derivative:
+\begin{align*}
+\frac{d}{d\theta}\left( \frac{\theta}{1-\theta} \right) &= \frac{1}{(1-\theta)^2}, \\
+\theta^2 \cdot \frac{1}{(1-\theta)^2} &= \frac{\theta^2}{(1-\theta)^2}, \\
+\frac{d}{d\theta} \left[ \frac{\theta^2}{(1-\theta)^2} \right] &= \frac{2\theta(1-\theta)^2 + 2\theta^2(1-\theta)}{(1-\theta)^4} \\
+&= \frac{2\theta(1-\theta) + 2\theta^2}{(1-\theta)^3} \\
+&= \frac{2\theta}{(1-\theta)^3}.
+\end{align*}
+Thus:
+\[
+\sum_{k=0}^{\infty} k(k+1) \theta^k = \frac{2\theta}{(1-\theta)^3}.
+\]
+
+\vskip 1mm
+
+\noindent \textbf{Step 5: Substitute back into the gradient expression.}
+
+\noindent Substituting this result into Equation~\eqref{eq:f_rew_to_go}:
+\begin{align*}
+\nabla_\theta J(\theta) &= \frac{1-\theta}{2\theta} \cdot \frac{2\theta}{(1-\theta)^3} \\
+&= \frac{1}{(1-\theta)^2}.
+\end{align*}
+
+\vskip 1mm
+
+\noindent \textbf{Step 6: Verify unbiasedness.}
+
+\noindent From part \textbf{(e)}, the exact expected return is $J(\theta) = \frac{\theta}{1-\theta}$, and its gradient is:
+\[
+\nabla_\theta J(\theta) = \frac{d}{d\theta} \left( \frac{\theta}{1-\theta} \right) = \frac{1}{(1-\theta)^2}.
+\]
+The reward-to-go policy gradient estimator yields exactly $\frac{1}{(1-\theta)^2}$ in expectation, which matches the true gradient from part \textbf{(e)}. Therefore, the reward-to-go estimator is \textbf{unbiased}.
 
 \newpage
 \vskip \gap \noindent{\bf (2) Bounding Error in Approximate Policy Iteration  (10 points)}
@@ -160,14 +463,141 @@ $$V^{\pi}(s) -V^{\hat \pi}(s) \leq 2\gamma \epsilon + \gamma\sum_{s' \in \mathca
 From the above, you should be able to prove the final result for all $s$.
 \end{enumerate}
 
+\vskip 2mm
+
+\noindent \textbf{Solution (a):}
+
+\noindent Use Bellman equation for policies $\pi(s)$ and $\hat{\pi}(s)$:
+\begin{align*}
+V^{\pi}(s) &= R(s,\pi(s)) + \gamma \sum_{s'} P(s'|s,\pi(s)) V^{\pi}(s') \\
+&= R(s,\pi(s)) + \gamma \sum_{s'} P(s'|s,\pi(s)) \left( \hat{V}(s') + (V^{\pi}(s') - \hat{V}(s')) \right) \\
+&= R(s,\pi(s)) + \gamma \sum_{s'} P(s'|s,\pi(s)) \hat{V}(s') + \gamma \sum_{s'} P(s'|s,\pi(s)) (V^{\pi}(s') - \hat{V}(s')), \\
+V^{\hat{\pi}}(s) &= R(s,\hat{\pi}(s)) + \gamma \sum_{s'} P(s'|s,\hat{\pi}(s)) V^{\hat{\pi}}(s') \\
+&= R(s,\hat{\pi}(s)) + \gamma \sum_{s'} P(s'|s,\hat{\pi}(s)) \left( \hat{V}(s') + (V^{\hat{\pi}}(s') - \hat{V}(s')) \right) \\
+&= R(s,\hat{\pi}(s)) + \gamma \sum_{s'} P(s'|s,\hat{\pi}(s)) \hat{V}(s') + \gamma \sum_{s'} P(s'|s,\hat{\pi}(s)) (V^{\hat{\pi}}(s') - \hat{V}(s')).
+\end{align*}
+By definition, $\hat{\pi}(s) = \arg\max_a \left[R(s,a) + \gamma \sum_{s'} P(s'|s,a)\hat{V}(s')\right]$.
+\\
+This implies:
+\[
+R(s,\hat{\pi}(s)) + \gamma \sum_{s'} P(s'|s,\hat{\pi}(s))\hat{V}(s')
+\ge R(s,\pi(s)) + \gamma \sum_{s'} P(s'|s,\pi(s))\hat{V}(s').
+\]
+Thus:
+\begin{align*}
+V^{\pi}(s) &= R(s,\pi(s)) + \gamma \sum_{s'} P(s'|s,\pi(s)) \hat{V}(s') + \gamma \sum_{s'} P(s'|s,\pi(s)) (V^{\pi}(s') - \hat{V}(s')) \\
+&\le R(s,\hat{\pi}(s)) + \gamma \sum_{s'} P(s'|s,\hat{\pi}(s)) \hat{V}(s') + \gamma \sum_{s'} P(s'|s,\pi(s)) (V^{\pi}(s') - \hat{V}(s')) \\
+&\le R(s,\hat{\pi}(s)) + \gamma \sum_{s'} P(s'|s,\hat{\pi}(s)) \hat{V}(s') + \gamma \epsilon, \quad ( \text{using } || V^\pi - \hat V||_{\infty} \leq \epsilon, \sum_{s'} P(s'|s,\hat{\pi}(s)) = 1) \\
+V^{\pi}(s) - V^{\pi}(s) &\le \gamma \epsilon - \gamma \sum_{s'} P(s'|s,\hat{\pi}(s)) (V^{\hat{\pi}}(s') - \hat{V}(s')) \\
+&\le \gamma \epsilon + \gamma \sum_{s'} P (s'|s, \hat{\pi}(s)) (V^{\pi}(s') - V^{\hat{\pi}}(s')) + \gamma \sum_{s'} P (s'|s, \hat{\pi}(s)) (\hat{V}(s') - V^{\hat{\pi}}(s')) \\
+&\le 2\gamma \epsilon + \gamma\sum_{s' \in \mathcal S} P(s' | s, \hat \pi(s))(V^\pi(s') - V^{\hat \pi}(s')).
+\end{align*}
+Let $L = \max_{s} \left( V^\pi(s) - V^{\hat{\pi}}(s) \right)$.
+\\
+By definition, $V^\pi(s) - V^{\hat{\pi}}(s) \le L$ for all states $s$. We get:
+\begin{align*}
+L &\le 2 \gamma \epsilon + \gamma \sum_{s' \in \mathcal S} P(s'|s, \hat{\pi}(s))L \\
+L &\le 2 \gamma \epsilon + \gamma L \\
+L &\le \frac{2 \gamma \epsilon}{1 - \gamma}
+\end{align*}
+Therefore,
+
+$$V^{\pi}(s) -V^{\hat \pi}(s) \leq  \frac{2\gamma \epsilon}{1-\gamma} \text{\;\;, for all $s$}$$
+
 \noindent{\bf (b)} \noindent Explain why the performance error bound between $\pi(s)$ and $\hat \pi(s)$ is not simply $\epsilon$. Does the error remain constant, scale with time, or compound over time? Why is the scaling factor $\frac{1}{1-\gamma}$ significant in this bound?
 \newline
 
 \noindent \textit{Hint:}
 Think about how the value function accumulates rewards over an infinite horizon and how errors in each step affect the future value estimates.
+
+\vskip 2mm
+
+\noindent \textbf{Solution (b):}
+
+\noindent The performance error bound between $\pi(s)$ and $\hat{\pi}(s)$ is not simply $\epsilon$ because the value function approximation error compounds over the infinite horizon. To understand why, consider the following:
+
+\vskip 1mm
+
+\noindent \textbf{Error Compounding Over Time:} 
+In an MDP, the value function $V^\pi(s)$ represents the expected cumulative discounted reward from state $s$ onward. When we approximate this value function with $\hat{V}(s)$ and use it for policy improvement, the error $\epsilon$ at each state affects not just the immediate decision, but propagates through all future decisions. Specifically:
+
+\begin{itemize}[nosep]
+    \item At each time step, the greedy policy $\hat{\pi}$ makes decisions based on $\hat{V}$, which can be off by up to $\epsilon$ from the true value $V^\pi$.
+    \item This error in decision-making at one step affects which future states are visited, which in turn affects future decisions, and so on.
+    \item Over an infinite horizon, these errors accumulate and compound, leading to a total performance gap that can be much larger than the original approximation error $\epsilon$.
+\end{itemize}
+
+\vskip 1mm
+
+\noindent \textbf{Significance of the Scaling Factor $\frac{1}{1-\gamma}$:}
+The factor $\frac{1}{1-\gamma}$ appears because it represents the effective horizon of the MDP. Mathematically:
+\[
+\frac{1}{1-\gamma} = \sum_{t=0}^{\infty} \gamma^t = 1 + \gamma + \gamma^2 + \cdots
+\]
+This sum represents the total weight of all future time steps in the discounted cumulative reward. When $\gamma$ is close to 1 (i.e., we care deeply about long-term rewards), the effective horizon is very long, and errors compound over many steps, leading to a large bound of $\frac{2\gamma\epsilon}{1-\gamma}$. When $\gamma$ is small (i.e., we mostly care about immediate rewards), the effective horizon is short, and the error bound approaches $2\gamma\epsilon$, which is closer to the original $\epsilon$.
+
+\vskip 1mm
+
+\noindent \textbf{Why the Error Compounds Rather Than Scales Linearly:}
+The error does not simply scale with time in a linear fashion; rather, it compounds because each erroneous decision can lead the agent to a different state distribution than what would have been visited under the optimal policy. From the derived inequality:
+\[
+V^{\pi}(s) - V^{\hat{\pi}}(s) \leq 2\gamma\epsilon + \gamma\sum_{s'} P(s'|s,\hat{\pi}(s))(V^\pi(s') - V^{\hat{\pi}}(s'))
+\]
+we can see that the performance gap at state $s$ depends on the performance gaps at all successor states $s'$. This recursive relationship is what causes the compounding effect. Unrolling this recursion over the infinite horizon yields the geometric series that gives rise to the $\frac{1}{1-\gamma}$ factor.
+
+\vskip 1mm
+
+\noindent \textbf{In summary:} The error bound is larger than $\epsilon$ because approximation errors in the value function propagate through the temporal structure of the MDP. Each step's decision error influences future states, creating a compounding effect. The $\frac{1}{1-\gamma}$ factor quantifies how this compounding scales with the effective time horizon of the problem.
 \newline
 
 \noindent{\bf (c)} \noindent What would happen to the performance bound between if the time horizon $T$ were finite instead of infinite? How would the bound change, and what implications does this have for practical applications of approximate policy iteration?
+
+\vskip 2mm
+
+\noindent \textbf{Solution (c):}
+
+\noindent If the time horizon $T$ were finite instead of infinite, the performance bound would change in several important ways:
+
+\vskip 1mm
+
+\noindent \textbf{Modified Bound for Finite Horizon:}
+In a finite-horizon setting with horizon $T$ (and typically no discounting, or equivalently $\gamma = 1$ within the horizon), the error compounding is limited to at most $T$ steps. The bound would become:
+\[
+V^{\pi}(s) - V^{\hat{\pi}}(s) \leq 2\epsilon \sum_{t=0}^{T-1} \gamma^t = 2\epsilon \cdot \frac{1-\gamma^T}{1-\gamma}
+\]
+In the undiscounted case ($\gamma = 1$), this simplifies to:
+\[
+V^{\pi}(s) - V^{\hat{\pi}}(s) \leq 2\epsilon T
+\]
+This bound grows \textbf{linearly} with the horizon $T$, rather than being amplified by the potentially very large factor $\frac{1}{1-\gamma}$ as in the infinite-horizon discounted case.
+
+\vskip 1mm
+
+\noindent \textbf{Key Differences from the Infinite-Horizon Case:}
+\begin{itemize}[nosep]
+    \item \textbf{Bounded error growth:} In the finite-horizon setting, the total error is bounded by $O(\epsilon T)$, which is always finite for any fixed $T$. In the infinite-horizon discounted setting, the error can be $O(\frac{\epsilon}{1-\gamma})$, which can be arbitrarily large as $\gamma \to 1$.
+    \item \textbf{No geometric blowup:} When $T$ is finite and relatively small, even with $\gamma \approx 1$, the sum $\sum_{t=0}^{T-1} \gamma^t \approx T$ remains manageable. In contrast, the infinite horizon with $\gamma = 0.99$ gives a multiplier of $\frac{1}{1-0.99} = 100$.
+    \item \textbf{Terminal state effects:} In finite-horizon problems, the value function is zero (or known) at the terminal step, which prevents unbounded error accumulation since there is a hard cutoff.
+\end{itemize}
+
+\vskip 1mm
+
+\noindent \textbf{Practical Implications:}
+\begin{enumerate}[nosep]
+    \item \textbf{Episode length matters:} For practical applications of approximate policy iteration (API), the effective horizon of the problem should be considered. In tasks with naturally short episodes or where the discount factor effectively truncates the horizon, the performance degradation from value function approximation errors will be less severe.
+    
+    \item \textbf{Tradeoff between horizon and approximation quality:} When applying API to problems with long effective horizons (either due to large $T$ or $\gamma$ close to 1), one needs correspondingly better value function approximations (smaller $\epsilon$) to maintain good performance. Conversely, for short-horizon problems, coarser approximations may suffice.
+    
+    \item \textbf{Finite-horizon reformulation advantage:} In practice, many seemingly infinite-horizon problems can be reformulated as finite-horizon problems (e.g., episodic tasks with termination conditions). This reformulation can provide stronger theoretical guarantees and more stable learning, since the worst-case error bound is $O(\epsilon T)$ rather than $O(\frac{\epsilon}{1-\gamma})$.
+    
+    \item \textbf{Conservative policy improvement:} The finite-horizon analysis suggests that using conservative policy updates (e.g., trust region methods like TRPO or PPO, or limiting how much the policy changes in each iteration) becomes increasingly important as the effective horizon grows, to prevent the compounding of approximation errors.
+    
+    \item \textbf{Error tolerance in practice:} The linear (rather than geometric) error growth in finite-horizon settings explains why API and related methods (like DQN, A3C) can work well in practice even with imperfect value function approximations, as long as the episodes are not excessively long.
+\end{enumerate}
+
+\vskip 1mm
+
+\noindent \textbf{In summary:} The performance bound under a finite horizon scales as $O(\epsilon T)$ rather than $O(\frac{\epsilon}{1-\gamma})$, which is considerably less severe when $T \ll \frac{1}{1-\gamma}$. This provides a theoretical justification for why approximate policy iteration methods can be practically effective in episodic tasks, and highlights the importance of considering the effective problem horizon when designing and analyzing reinforcement learning algorithms.
 
 \newpage
 \vskip \gap \noindent{\bf (3) Reward Shaping with an Approximate Value Function (5 points)} 
@@ -196,6 +626,21 @@ $$R = \sum_{i = 0}^{\infty} \gamma^i r_i$$
 \noindent{\bf (a)} \noindent Consider a given episode of potentially infinite-length, of visited states $s_0, s_1,...$ 
 
 \noindent Write out the total reward received in the shaped environment, expressed in terms of the total reward that would have been accrued in the unshaped environment. What is noticeable about this relationship? 
+
+\vskip 2mm
+
+\noindent \textbf{Solution (a):}
+In the shaped environment:
+\[
+R_i = r_i + F(s_i, s_{i+1}) = r_i + \gamma \hat{V}(s_{i+1}) - \hat{V}(s_i),
+\]
+\begin{align*}
+R^\text{shaped} &= \sum_{i=0}^\infty \gamma^i R_i = \sum_{i=0}^\infty \gamma^i r_i + \sum_{i=0}^\infty \gamma^{i+1} \hat{V}(s_{i+1}) - \sum_{i=0}^\infty \gamma^{i} \hat{V}(s_{i}) \\
+&= \sum_{i=0}^\infty \gamma^i r_i + \sum_{j=1}^\infty \gamma^{j} \hat{V}(s_{j}) - \sum_{i=1}^\infty \gamma^{i} \hat{V}(s_{i}) - \hat{V}(s_0) \quad (\text{letting } j=i+1) \\
+&= \sum_{i=0}^\infty \gamma^i r_i - \hat{V}(s_0) + \lim_{j \to \infty} \gamma^j \hat{V}(s_j) \\
+&= \sum_{i=0}^\infty \gamma^i r_i - \hat{V}(s_0) = R^\text{unshaped} - \hat{V}(s_0).
+\end{align*}
+\textbf{Observation:} The shaping bonus only introduces a constant offset $-\hat{V}(s_0)$ to the total reward. This means the optimal policy in the shaped environment is identical to the optimal policy in the original environment.
 \newline
 
 \noindent{\bf (b)} The policy $\hat \pi$ is found by optimizing the shaped rewards, while the policy $\pi^*$ is found by optimizing the unshaped rewards. Although the policies are derived using different reward structures, we ultimately want to compare their performance using the same value function.
@@ -206,6 +651,32 @@ $$R = \sum_{i = 0}^{\infty} \gamma^i r_i$$
 $$||V^{\pi^*} - V^{\hat \pi}||_{\infty} = 0$$
 
 \noindent \textit{Hint:} Use your interpretation from part (a) to reason about why the performance is unaffected by reward shaping. You can either use the math or provide an explanation based on the takeaway from part (a).
+
+\vskip 2mm
+
+\noindent \textbf{Solution (b):}
+\\
+From part (a), we have shown that for any trajectory starting at $s_0$:
+\[
+R^{\text{shaped}} = R^{\text{unshaped}} - \hat{V}(s_0).
+\]
+Taking the expectation over trajectories induced by an arbitrary policy $\pi$, the expected cumulative reward (value function at $s_0$) becomes:
+\[
+J_{\text{shaped}}(\pi) = J_{\text{unshaped}}(\pi) - \hat{V}(s_0).
+\]
+The key observation here is that the term $-\hat{V}(s_0)$ depends \emph{only} on the fixed initial state $s_0$, and not on the policy $\pi$. Therefore, for any two policies $\pi_1$ and $\pi_2$:
+\[
+J_{\text{shaped}}(\pi_1) - J_{\text{shaped}}(\pi_2) = J_{\text{unshaped}}(\pi_1) - J_{\text{unshaped}}(\pi_2).
+\]
+This means that the \emph{relative ordering} of all policies is preserved under this reward shaping transformation. A policy that maximizes $J_{\text{shaped}}$ will also maximize $J_{\text{orig}}$, and vice versa. 
+Consequently, the optimal policy in the shaped environment, $\hat{\pi}$, is identical in performance to the optimal policy in the original environment, $\pi^*$. Their value functions are equal at every state:
+\[
+V^{\hat{\pi}}(s) = V^{\pi^*}(s) \quad \forall s \in \mathcal{S}.
+\]
+Thus:
+\[
+\|V^{\pi^*} - V^{\hat{\pi}}\|_{\infty} = 0.
+\]
 
 \newpage
 \vskip \gap \noindent{\bf (4) (Mandatory for 5756): Off Policy Gradient Estimation (10 points)}
@@ -228,18 +699,70 @@ Since the data is collected under a different policy $\pi'$, we need to use impo
 \]
 
 \noindent \textit{Hint:} Multiply and divide by $\pi'(\tau)$, and use the fact that the expectation over $\pi_{\theta}$ can be transformed into an expectation over $\pi'$ using importance sampling.
+
+\vskip 2mm
+
+\noindent \textbf{Solution (a):}
+\begin{align*}
+\nabla_\theta J(\theta) &= \mathbb{E}_{\tau \sim \pi_{\theta}} \left[ \nabla_{\theta} \log \pi_{\theta}(\tau) R(\tau) \right] \\
+&= \sum_\tau \pi_\theta(\tau) \nabla_\theta \log \pi_\theta(\tau) R(\tau) \\
+&= \sum_\tau \pi_\theta(\tau) \frac{\pi'(\tau)}{\pi'(\tau)} \nabla_\theta \log \pi_\theta(\tau) R(\tau) \\
+&= \sum_\tau \pi'(\tau) \frac{\pi_\theta(\tau)}{\pi'(\tau)} \nabla_\theta \log \pi_\theta(\tau) R(\tau) \\
+&= \mathbb{E}_{\tau \sim \pi'} \left[ \frac{\pi_{\theta}(\tau)}{\pi'(\tau)} \nabla_{\theta} \log \pi_{\theta}(\tau) R(\tau) \right]
+\end{align*}
 \newline
 
 \noindent{\bf (b)} Derive an expression for the ratio $\frac{\pi_{\theta}(\tau)}{\pi'(\tau)}$ in terms of the individual action probabilities $\pi_{\theta}(a_t|s_t)$ and $\pi'(a_t|s_t)$ for $t = 0, \dots, H-1$.
 \newline
 
 \noindent \textit{Hint:} Use the fact that the probability of a trajectory is the product of action probabilities and transition probabilities under the respective policies.
+
+\vskip 2mm
+
+\noindent \textbf{Solution (b):}
+\begin{align*}
+\frac{\pi_{\theta}(\tau)}{\pi'(\tau)} &= \frac{\mu_0(s_0) \prod_{t=0}^{H-1} \pi_{\theta}(a_t|s_t) P(s_{t+1}|s_t, a_t)}{\mu_0(s_0) \prod_{t=0}^{H-1} \pi'(a_t|s_t) P(s_{t+1}|s_t, a_t)} = \prod_{t=0}^{H-1} \frac{\pi_{\theta}(a_t|s_t)}{\pi'(a_t|s_t)}
+\end{align*}
 \newline
 
 \noindent{\bf (c)} Now, derive an expression for $\nabla_{\theta} \log \pi_{\theta}(\tau)$ in terms of $\nabla_{\theta} \log \pi_{\theta}(a_t|s_t)$ for $t = 0, \dots, H-1$.
+
+\vskip 2mm
+
+\noindent \textbf{Solution (c):}
+\begin{align*}
+\nabla_{\theta} \log \pi_{\theta}(\tau) &= \nabla_{\theta} \log \left( \mu_0(s_0) \prod_{t=0}^{H-1} \pi_{\theta}(a_t|s_t) P(s_{t+1}|s_t, a_t) \right) \\
+&= \nabla_{\theta} \left( \log \mu_0(s_0) + \sum_{t=0}^{H-1} \log \pi_{\theta}(a_t|s_t) + \sum_{t=0}^{H-1} \log P(s_{t+1}|s_t, a_t) \right) \\
+&= \nabla_{\theta} \sum_{t=0}^{H-1} \log \pi_{\theta}(a_t|s_t)
+= \sum_{t=0}^{H-1} \nabla_{\theta} \log \pi_{\theta}(a_t|s_t)
+\end{align*}
 \newline
 
 \noindent{\bf (d)}
 What are the key benefits of using importance weighting to estimate the gradient of a target policy $\pi_\theta$ using data collected under a different policy $\pi'$? Why is it useful in practical settings?
+
+\vskip 2mm
+
+\noindent \textbf{Solution (d):}
+\\
+Importance weighting for off-policy gradient estimation provides several key benefits in practical reinforcement learning settings:
+
+\begin{enumerate}
+    \item \textbf{Sample efficiency.} 
+    Data collected under a behavior policy $\pi'$ can be reused multiple times to update the target policy $\pi_\theta$, without requiring new interactions with the environment for each gradient step. This dramatically reduces the number of samples needed for convergence.
+
+    \item \textbf{Offline (batch) learning.} 
+    When online interaction is expensive, dangerous, or infeasible (e.g., in healthcare, autonomous driving, or recommendation systems), importance weighting allows learning an improved policy $\pi_\theta$ from a fixed dataset generated by a different policy $\pi'$. This decouples data collection from policy optimization.
+
+    \item \textbf{Safe exploration.} 
+    The behavior policy $\pi'$ can be designed to be safe and conservative during data collection, while the target policy $\pi_\theta$ being optimized can be more aggressive or optimal. Importance weighting corrects for the mismatch, allowing the learner to improve beyond the performance of $\pi'$ without taking unsafe actions during training.
+
+    \item \textbf{Parallelization and experience sharing.} 
+    In distributed settings, multiple actors can collect data using different behavior policies, and a central learner can aggregate these experiences via importance weighting to update a single target policy $\pi_\theta$. This scales up learning while maintaining policy diversity in data collection.
+
+    \item \textbf{Policy evaluation and improvement from existing logs.} 
+    Importance weighting enables the evaluation and improvement of a new policy using historical interaction logs, without deploying it. This is crucial for A/B testing scenarios where deploying an untested policy is risky.
+\end{enumerate}
+In summary, importance weighting makes policy gradient methods applicable to a wide range of real-world problems where on-policy data collection is either impractical or impossible, greatly enhancing the flexibility and practicality of policy-based reinforcement learning.
 
 \end{document}
